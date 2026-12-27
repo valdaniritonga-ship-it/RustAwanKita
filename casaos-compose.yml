@@ -1,0 +1,18 @@
+name: awankita
+services:
+  awankita:
+    image: ghcr.io/USERNAME_KECIL/NAMA_REPO:latest
+    container_name: awankita
+    user: "1000:1000"            # samakan dengan pemilik drive: jalankan `id`
+    ports:
+      - "10090:8080"
+    environment:
+      ADMIN_USER: admin
+      ADMIN_PASS: ganti-dengan-password-kuat
+      FOLDER_SIZE: "off"         # agar drive berisi banyak file tidak lambat
+    volumes:
+      # data aplikasi (sampah, versi, link) - taruh di HDD, di luar folder yang dibagikan
+      - /mnt/DRIVE/awankita-data:/data
+      # drive lama kamu, tampil sebagai folder "HDD"
+      - /mnt/DRIVE/FOLDERKU:/data/files/HDD
+    restart: unless-stopped
