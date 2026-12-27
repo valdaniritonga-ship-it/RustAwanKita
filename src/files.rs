@@ -52,6 +52,8 @@ pub async fn entries(dir: &FsPath) -> Result<Vec<Entry>, StatusCode> {
                 size: if m.is_dir() && std::env::var("FOLDER_SIZE").as_deref() != Ok("off") {
                     let p = e.path();
                     tokio::task::spawn_blocking(move || folder_size(&p)).await.unwrap_or(0)
+                } else if m.is_dir() {
+                    0
                 } else {
                     m.len()
                 },

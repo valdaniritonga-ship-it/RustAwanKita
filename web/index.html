@@ -22,16 +22,24 @@ dialog{background:var(--side);color:var(--fg);border:1px solid var(--line);borde
 #up{position:fixed;right:1rem;bottom:1rem;background:var(--side);border:1px solid var(--line);border-radius:12px;padding:.8rem;width:17rem;overflow-wrap:anywhere}#up progress,#disk{width:100%;accent-color:var(--acc)}#mn{width:14rem}#mn button{display:block;width:100%}
 #ph{width:100vw;max-width:100vw;height:100vh;max-height:100vh;border:0;border-radius:0;background:var(--main)}#pg{display:flex;flex-wrap:wrap;gap:4px}#pg h3{width:100%;margin:1rem 0 .3rem;font-weight:600}#pg button{padding:0;width:170px;height:170px;position:relative;overflow:hidden}#pg img,#pg video{width:100%;height:100%;object-fit:cover}
 @media(max-width:700px){#pg button{width:calc(33.3% - 3px);height:30vw}}
+.sub,#mnav,#fab,#burger,#app{display:none}#app.in{display:block}
+@media(max-width:700px){body{background:var(--main);height:100dvh}header{padding:.6rem;gap:.5rem}header b,header span{display:none}header #q{flex:1;border-radius:99px;padding:.8rem 1.1rem;background:var(--side)}#burger{display:block;font-size:1.3rem}
+.wrap{margin:0}aside{position:fixed;inset:0 25% 0 0;z-index:8;width:auto;transform:translateX(-105%);transition:transform .2s;overflow:auto}aside.open{transform:none;box-shadow:0 0 0 100vw #0009}aside span{display:inline}
+.tools .primary,#nf{display:none}main{padding-bottom:6rem}
+table:not(.grid) thead,table:not(.grid) tfoot .r,table:not(.grid) td:nth-child(n+4),table:not(.grid) td:first-child{display:none}table:not(.grid) .n button{display:flex;align-items:center;padding:.3rem 0}table:not(.grid) .n .ic:not(.x){width:40px;height:32px;margin-right:1rem}table:not(.grid) .n .x,table:not(.grid) .n .th{width:40px;height:40px;margin-right:1rem}table:not(.grid) .sub{display:block;color:var(--mute);margin-left:56px;margin-top:-.5rem}td{border:0}
+#mnav{display:flex;border-top:1px solid var(--line);background:var(--side)}#mnav button{flex:1;text-align:center}
+#fab{display:block;position:fixed;right:1rem;bottom:5rem;width:58px;height:58px;border-radius:16px;font-size:1.8rem;text-align:center;z-index:4}}
 </style>
-<header><b>AwanKita</b><span id="msg" role="status"></span></header>
+<header><button id="burger" aria-label="Menu">☰</button><b>AwanKita</b><span id="msg" role="status"></span></header>
 <div class="wrap">
 <aside><input id="q" type="search" placeholder="Cari di sini" aria-label="Cari">
-<button id="all" class="on">Semua file</button><button id="rcb">Terbaru &amp; cari semua</button><button id="phb">Foto</button><button id="favb">Favorit</button><button id="trb">Tempat sampah</button><button id="setb">Pengaturan</button><small style="margin-top:auto;padding:.7rem;color:var(--mute)"><span id="used"></span><progress id="disk" max="1" value="0"></progress><span id="free"></span></small></aside>
+<button id="all" class="on">Semua file</button><button id="rcb">Terbaru &amp; cari semua</button><button id="phb">Foto</button><button id="favb">Favorit</button><button id="trb">Tempat sampah</button><button id="setb">Pengaturan</button><a id="app" class="btn" href="awankita://sync">Sinkron HP</a><small style="margin-top:auto;padding:.7rem;color:var(--mute)"><span id="used"></span><progress id="disk" max="1" value="0"></progress><span id="free"></span></small></aside>
 <main>
 <div class="tools"><label class="btn primary">Unggah<input type="file" id="f" multiple hidden></label><button id="nf">Folder baru</button><span id="crumb"></span><span id="bulk" hidden><b id="bn"></b><button id="dl">Unduh</button><button id="mv">Pindahkan</button><button id="del">Hapus</button></span>
 <button id="gv" class="end">Kotak / daftar</button><select id="type" aria-label="Jenis"><option value="">Semua jenis</option><option value="d">Folder</option><option value="f">File</option></select></div>
 <table><thead><tr><th><input type="checkbox" id="pick" aria-label="Pilih semua"></th><th class="n"><button data-k="name">Nama</button></th><th></th><th id="tt">Jenis</th><th><button data-k="size">Ukuran</button></th><th class="hide"><button data-k="modified">Diubah</button></th></tr></thead><tbody id="ls"></tbody><tfoot><tr><td></td><td id="sum" colspan="5"></td></tr></tfoot></table>
 </main></div>
+<nav id="mnav"><button data-go="all">Semua file</button><button data-go="favb">Disukai</button><button data-go="phb">Foto</button><button data-go="rcb">Terbaru</button></nav><button id="fab" class="primary" aria-label="Tambah">+</button>
 <dialog id="dlg"><form method="dialog"><b id="st"></b>
 <select id="mode"><option value="">Bisa mengunduh</option><option value="1">File Drop (hanya unggah)</option></select>
 <input id="pw" type="password" autocomplete="new-password" placeholder="Password (opsional)"><input id="days" type="number" min="1" placeholder="Berlaku berapa hari (opsional)">
@@ -106,7 +114,7 @@ function draw(){
     const more=btn('⋮',()=>menu(e));more.setAttribute('aria-label','Aksi untuk '+e.name);
     let acts=[more];if(!bin){const s=btn(isFav(e)?'★':'☆',()=>star(e));s.title='Favorit';acts=[s,more]}
     const cells=[[c],[name],acts,[e.dir?'Folder':x.toUpperCase()],[size(e.size)],[ago(e.modified)]].map((v,i)=>{const td=el('td',['','n','','r','r','r hide'][i]);td.append(...v);if(i===3)td.hidden=!opt.type;return td});
-    tr.append(...cells);
+    tr.append(...cells);cells[1].append(el('small','sub',(e.dir&&!e.size?'Folder':size(e.size))+' • '+ago(e.modified)));
     tr.oncontextmenu=ev=>{ev.preventDefault();menu(e)};
     tr.onkeydown=k=>{if(k.key==='Delete')remove([key]);else if(!bin&&k.key==='F2')move(e);else if(!bin&&k.key.toLowerCase()==='s')star(e)};
     return tr;
@@ -174,5 +182,13 @@ phb.onclick=async()=>{
   ph.showModal();
 };
 pv.onkeydown=k=>{if(ph.open&&(k.key==='ArrowLeft'||k.key==='ArrowRight')){k.preventDefault();view(at+(k.key==='ArrowRight'?1:-1))}};
+const side=document.querySelector('aside');
+if(matchMedia('(max-width:700px)').matches)document.querySelector('header').append(q);
+if(navigator.userAgent.includes('AwanKitaApp'))app.className='btn in';
+burger.onclick=()=>side.classList.toggle('open');
+side.addEventListener('click',e=>{if(e.target.closest('button,a'))side.classList.remove('open')});
+document.querySelector('main').addEventListener('click',()=>side.classList.remove('open'));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.go).click());
+fab.onclick=()=>{mn.replaceChildren(btn('Unggah file',()=>{mn.close();f.click()}),btn('Folder baru',()=>{mn.close();nf.click()}),btn('Tutup',()=>mn.close()));mn.showModal()};
 load();
 </script></html>

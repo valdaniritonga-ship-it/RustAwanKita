@@ -1,80 +1,91 @@
 package id.awankita.sync
 
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.text.InputType
-import android.widget.*
+import android.os.Environment
+import android.util.Base64
+import android.webkit.*
+import android.widget.Toast
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("cfg", MODE_PRIVATE) }
-    private lateinit var status: TextView
+    private lateinit var web: WebView
+    private var files: ValueCallback<Array<Uri>>? = null
+    private var loaded = ""
+    private var tried = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(40, 80, 40, 40)
-            fitsSystemWindows = true
-        }
-        fun field(key: String, hint: String, def: String, secret: Boolean = false) = EditText(this).apply {
-            this.hint = hint
-            setText(prefs.getString(key, def))
-            inputType = InputType.TYPE_CLASS_TEXT or
-                if (secret) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_VARIATION_URI
-            box.addView(this)
-        }
-        fun button(label: String, action: () -> Unit) =
-            box.addView(Button(this).apply { text = label; setOnClickListener { action() } })
-
-        val url = field("url", "Alamat server", "http://172.16.144.60:10090")
-        val user = field("user", "User", "admin")
-        val pass = field("pass", "Password", "", true)
-        val remote = field("remote", "Folder tujuan di server", "HDD/Dani-Foto")
-
-        fun store() = prefs.edit()
-            .putString("url", url.text.toString().trim().trimEnd('/'))
-            .putString("user", user.text.toString().trim())
-            .putString("pass", pass.text.toString())
-            .putString("remote", remote.text.toString().trim().trim('/'))
-            .apply()
-
-        button("1. Pilih folder di HP") {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 1)
-        }
-        button("2. Aktifkan sinkron (WiFi)") {
-            store()
-            if (prefs.getString("tree", null) == null) {
-                status.text = "Pilih folder dulu"
-            } else {
-                if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2)
-                prefs.edit().putBoolean("on", true).apply()
-                startForegroundService(Intent(this, SyncService::class.java))
-                status.text = "Aktif. Dua arah, cek tiap 15 detik saat WiFi nyala."
+        web = WebView(this).apply { fitsSystemWindows = true }
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.userAgentString += " AwanKitaApp"
+        web.webViewClient = object : WebViewClient() {
+            override fun onReceivedHttpAuthRequest(v: WebView, h: HttpAuthHandler, host: String, realm: String) {
+                // password hanya dikirim ke server yang diatur
+                if (!tried && host == Uri.parse(prefs.getString("url", "")).host) {
+                    tried = true
+                    h.proceed(prefs.getString("user", ""), prefs.getString("pass", ""))
+                } else {
+                    h.cancel()
+                    settings()
+                }
+            }
+            override fun onPageFinished(v: WebView, url: String) { tried = false }
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                if (r.url.scheme == "awankita") { settings(); return true }
+                return false
             }
         }
-        button("Matikan sinkron") {
-            prefs.edit().putBoolean("on", false).apply()
-            stopService(Intent(this, SyncService::class.java))
-            status.text = "Dimatikan"
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                files?.onReceiveValue(null)
+                files = cb
+                startActivityForResult(p.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1)
+                return true
+            }
         }
-        button("Lihat hasil terakhir") { status.text = prefs.getString("last", "Belum ada sinkron") }
-        button("Buka AwanKita") {
-            store()
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(prefs.getString("url", ""))))
+        web.setDownloadListener { url, _, disposition, mime, _ ->
+            try {
+                val login = prefs.getString("user", "") + ":" + prefs.getString("pass", "")
+                val name = URLUtil.guessFileName(url, disposition, mime)
+                val request = DownloadManager.Request(Uri.parse(url))
+                    .addRequestHeader("Authorization", "Basic " + Base64.encodeToString(login.toByteArray(), Base64.NO_WRAP))
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+                getSystemService(DownloadManager::class.java).enqueue(request)
+                Toast.makeText(this, "Mengunduh $name", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Unduhan gagal: ${e.message}", Toast.LENGTH_LONG).show()
+            }
         }
-        status = TextView(this).apply { text = prefs.getString("last", "") }
-        box.addView(status)
-        setContentView(ScrollView(this).apply { addView(box) })
+        setContentView(web)
+        if (prefs.getString("pass", "").isNullOrEmpty()) settings()
+    }
+
+    private fun settings() = startActivity(Intent(this, SyncActivity::class.java))
+
+    override fun onResume() {
+        super.onResume()
+        val now = listOf("url", "user", "pass").joinToString("|") { prefs.getString(it, "")!! }
+        if (now != loaded && !prefs.getString("pass", "").isNullOrEmpty()) {
+            loaded = now
+            tried = false
+            web.loadUrl(prefs.getString("url", "")!!)
+        }
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        val tree = data?.data ?: return
-        if (request != 1 || result != RESULT_OK) return
-        contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        prefs.edit().putString("tree", tree.toString()).apply()
-        status.text = "Folder dipilih"
+        if (request != 1) return
+        val many = data?.clipData
+        val picked = if (result != RESULT_OK) null
+            else if (many != null) Array(many.itemCount) { many.getItemAt(it).uri }
+            else data?.data?.let { arrayOf(it) }
+        files?.onReceiveValue(picked)
+        files = null
     }
 }
