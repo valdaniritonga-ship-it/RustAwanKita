@@ -1,4 +1,5 @@
 mod extra;
+mod chunk;
 mod files;
 mod mover;
 mod notify;
@@ -132,6 +133,7 @@ async fn main() {
         .route("/api/copy", post(extra::copy))
         .route("/api/zip/*path", get(extra::zip_folder))
         .route("/api/disk", get(extra::disk))
+        .route("/api/chunk/*path", get(chunk::get).put(chunk::put))
         .route("/api/move", post(extra::rename))
         .route("/api/all", get(extra::all))
         .route_layer(middleware::from_fn_with_state(app.clone(), auth));

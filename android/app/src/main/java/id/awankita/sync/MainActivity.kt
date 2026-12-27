@@ -6,8 +6,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.widget.*
-import androidx.work.*
-import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("cfg", MODE_PRIVATE) }
@@ -50,9 +48,16 @@ class MainActivity : Activity() {
             if (prefs.getString("tree", null) == null) {
                 status.text = "Pilih folder dulu"
             } else {
-                schedule()
-                status.text = "Aktif. Berjalan sekitar tiap 15 menit saat WiFi nyala."
+                if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2)
+                prefs.edit().putBoolean("on", true).apply()
+                startForegroundService(Intent(this, SyncService::class.java))
+                status.text = "Aktif. Dua arah, cek tiap 15 detik saat WiFi nyala."
             }
+        }
+        button("Matikan sinkron") {
+            prefs.edit().putBoolean("on", false).apply()
+            stopService(Intent(this, SyncService::class.java))
+            status.text = "Dimatikan"
         }
         button("Lihat hasil terakhir") { status.text = prefs.getString("last", "Belum ada sinkron") }
         button("Buka AwanKita") {
@@ -64,24 +69,11 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(box) })
     }
 
-    private fun schedule() {
-        val wifi = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
-        val work = WorkManager.getInstance(this)
-        work.enqueueUniquePeriodicWork(
-            "berkala", ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).setConstraints(wifi).build()
-        )
-        work.enqueueUniqueWork(
-            "sekarang", ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(wifi).build()
-        )
-    }
-
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         val tree = data?.data ?: return
         if (request != 1 || result != RESULT_OK) return
-        contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         prefs.edit().putString("tree", tree.toString()).apply()
         status.text = "Folder dipilih"
     }
