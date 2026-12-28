@@ -35,13 +35,18 @@ aside button,aside .btn.in{display:flex;gap:1.1rem;align-items:center;padding:.9
 table:not(.grid) .ic:not(.x){background:#7fd6b4}table:not(.grid) .n{padding:.55rem .2rem}table:not(.grid) .n button{font-size:1.05rem}table:not(.grid) td:nth-child(3) button{font-size:1.3rem;color:var(--mute);padding:.6rem}table:not(.grid) td:nth-child(3) button[title=Favorit]{display:none}.qs{display:inline-block}
 #mnav button{display:flex;flex-direction:column;align-items:center;gap:.2rem;font-size:.8rem}#mnav button::before{content:attr(data-i);font-size:1.3rem}}
 @media(min-width:701px){.qs{display:none}}
+#az{display:none}
+@media(max-width:700px){:root{--bar:#121212;--side:#1b1d21;--main:#121212;--line:#2a2d31;--fg:#e3e3e6;--mute:#9a9ca1;--acc:#9ccaf5}
+#az{display:block;font-weight:700}#type,#crumb>button:only-child{display:none}#gv{font-size:0}#gv::after{content:"▦";font-size:1.6rem}
+header #q{background:#23272e}.brand{background:#0a679e}aside .on{background:#3a4754;color:#fff}
+table:not(.grid) .ic:not(.x){background:#9ccaf5;width:44px;height:34px;border-radius:5px}table:not(.grid) td{border:0}#fab,#fab:hover{background:#0b4a72;color:#d6ecff}#mnav{background:#1b1d21}#mnav .on{color:#fff}}
 </style>
 <header><button id="burger" aria-label="Menu">☰</button><b>AwanKita</b><span id="msg" role="status"></span></header>
 <div class="wrap">
-<aside><div class="brand">☁ AwanKita</div><input id="q" type="search" placeholder="Cari di sini" aria-label="Cari">
+<aside><div class="brand">☁ AwanKita</div><input id="q" type="search" placeholder="Cari dalam AwanKita" aria-label="Cari">
 <button id="all" data-i="📁" class="on">Semua file</button><button id="rcb" data-i="🕘">Terbaru &amp; cari semua</button><button id="phb" data-i="🖼">Foto</button><button id="favb" data-i="☆">Favorit</button><button id="trb" data-i="🗑">Tempat sampah</button><button id="setb" data-i="⚙">Pengaturan</button><a data-i="🔄" id="app" class="btn" href="awankita://sync">Sinkron HP</a><small style="margin-top:auto;padding:.7rem;color:var(--mute)"><span id="used"></span><progress id="disk" max="1" value="0"></progress><span id="free"></span></small></aside>
 <main>
-<div class="tools"><label class="btn primary">Unggah<input type="file" id="f" multiple hidden></label><button id="nf">Folder baru</button><span id="crumb"></span><span id="bulk" hidden><b id="bn"></b><button id="dl">Unduh</button><button id="mv">Pindahkan</button><button id="del">Hapus</button></span>
+<div class="tools"><label class="btn primary">Unggah<input type="file" id="f" multiple hidden></label><button id="az">A - Z ⌄</button><button id="nf">Folder baru</button><span id="crumb"></span><span id="bulk" hidden><b id="bn"></b><button id="dl">Unduh</button><button id="mv">Pindahkan</button><button id="del">Hapus</button></span>
 <button id="gv" class="end">Kotak / daftar</button><select id="type" aria-label="Jenis"><option value="">Semua jenis</option><option value="d">Folder</option><option value="f">File</option></select></div>
 <table><thead><tr><th><input type="checkbox" id="pick" aria-label="Pilih semua"></th><th class="n"><button data-k="name">Nama</button></th><th></th><th id="tt">Jenis</th><th><button data-k="size">Ukuran</button></th><th class="hide"><button data-k="modified">Diubah</button></th></tr></thead><tbody id="ls"></tbody><tfoot><tr><td></td><td id="sum" colspan="5"></td></tr></tfoot></table>
 </main></div>
@@ -196,5 +201,6 @@ side.addEventListener('click',e=>{if(e.target.closest('button,a'))side.classList
 document.querySelector('main').addEventListener('click',()=>side.classList.remove('open'));
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.go).click());
 fab.onclick=()=>{mn.replaceChildren(btn('Unggah file',()=>{mn.close();f.click()}),btn('Folder baru',()=>{mn.close();nf.click()}),btn('Tutup',()=>mn.close()));mn.showModal()};
+az.onclick=()=>{asc=sort==='name'?-asc:1;sort='name';az.textContent=asc>0?'A - Z ⌄':'Z - A ⌃';draw()};
 load();
 </script></html>
