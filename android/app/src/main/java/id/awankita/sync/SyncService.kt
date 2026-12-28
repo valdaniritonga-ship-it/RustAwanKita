@@ -178,7 +178,7 @@ class SyncService : Service() {
             conn.setFixedLengthStreamingMode(len)
             conn.outputStream.use { it.write(body, 0, len) }
         }
-        if (conn.responseCode !in 200..299) error("server menolak (${conn.responseCode})")
+        if (conn.responseCode !in 200..299) error(if (conn.responseCode == 401) "password atau user salah (401)" else "server menolak (${conn.responseCode})")
         return conn
     }
 
@@ -195,6 +195,6 @@ class SyncService : Service() {
 
     private fun makeDir(path: String) {
         val code = connect("/api/file$path", "POST").responseCode
-        if (code != 201 && code != 409) error("buat folder ditolak ($code)")
+        if (code != 201 && code != 409) error(if (code == 401) "password atau user salah (401)" else "buat folder ditolak ($code)")
     }
 }

@@ -15,18 +15,29 @@ class SyncActivity : Activity() {
         super.onCreate(state)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(40, 80, 40, 40)
+            setPadding(56, 96, 56, 56)
+            setBackgroundColor(0xFF121816.toInt())
             fitsSystemWindows = true
         }
+        box.addView(TextView(this).apply {
+            text = "☁ AwanKita"; textSize = 28f; setTextColor(0xFF2FBF8A.toInt()); setPadding(0, 0, 0, 40)
+        })
         fun field(key: String, hint: String, def: String, secret: Boolean = false) = EditText(this).apply {
             this.hint = hint
             setText(prefs.getString(key, def))
             inputType = InputType.TYPE_CLASS_TEXT or
                 if (secret) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_VARIATION_URI
+            box.addView(TextView(this@SyncActivity).apply { text = hint; setPadding(0, 24, 0, 0) })
             box.addView(this)
         }
         fun button(label: String, action: () -> Unit) =
-            box.addView(Button(this).apply { text = label; setOnClickListener { action() } })
+            box.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF0B6E4F.toInt()); cornerRadius = 60f }
+                setTextColor(-1)
+                setOnClickListener { action() }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 24 })
 
         val url = field("url", "Alamat server", "http://172.16.144.60:10090")
         val user = field("user", "User", "admin")
@@ -36,7 +47,7 @@ class SyncActivity : Activity() {
         fun store() = prefs.edit()
             .putString("url", url.text.toString().trim().trimEnd('/'))
             .putString("user", user.text.toString().trim())
-            .putString("pass", pass.text.toString())
+            .putString("pass", pass.text.toString().trim())
             .putString("remote", remote.text.toString().trim().trim('/'))
             .apply()
 
