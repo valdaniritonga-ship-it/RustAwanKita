@@ -39,18 +39,11 @@ class SyncActivity : Activity() {
                 setOnClickListener { action() }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 24 })
 
-        val url = field("url", "Alamat server", "http://172.16.144.60:10090")
-        val user = field("user", "User", "admin")
-        val pass = field("pass", "Password", "", true)
         val remote = field("remote", "Folder tujuan di server", "HDD/Dani-Foto")
 
-        fun store() = prefs.edit()
-            .putString("url", url.text.toString().trim().trimEnd('/'))
-            .putString("user", user.text.toString().trim())
-            .putString("pass", pass.text.toString().trim())
-            .putString("remote", remote.text.toString().trim().trim('/'))
-            .apply()
+        fun store() = prefs.edit().putString("remote", remote.text.toString().trim().trim('/')).apply()
 
+        button("Ganti server / akun") { startActivity(Intent(this, LoginActivity::class.java)) }
         button("1. Pilih folder di HP") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 1)
         }

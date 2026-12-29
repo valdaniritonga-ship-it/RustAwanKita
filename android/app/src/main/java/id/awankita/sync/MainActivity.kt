@@ -31,7 +31,7 @@ class MainActivity : Activity() {
                     h.proceed(prefs.getString("user", ""), prefs.getString("pass", ""))
                 } else {
                     h.cancel()
-                    settings()
+                    settings(true)
                 }
             }
             override fun onPageFinished(v: WebView, url: String) { tried = false }
@@ -63,10 +63,10 @@ class MainActivity : Activity() {
             }
         }
         setContentView(web)
-        if (prefs.getString("pass", "").isNullOrEmpty()) settings()
+        if (prefs.getString("pass", "").isNullOrEmpty()) settings(true)
     }
 
-    private fun settings() = startActivity(Intent(this, SyncActivity::class.java))
+    private fun settings(r: Boolean = false) = startActivity(Intent(this, if (r) LoginActivity::class.java else SyncActivity::class.java))
 
     override fun onResume() {
         super.onResume()

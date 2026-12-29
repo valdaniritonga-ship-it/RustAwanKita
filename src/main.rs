@@ -1,5 +1,6 @@
 mod extra;
 mod chunk;
+mod device;
 mod files;
 mod mover;
 mod notify;
@@ -25,6 +26,7 @@ pub struct App {
     pub files: PathBuf,
     pub db: PathBuf,
     pub shares: RwLock<HashMap<String, share::Share>>,
+    pub devices: RwLock<HashMap<String, String>>,
     user: String,
     pass: String,
     dav: DavHandler,
@@ -52,6 +54,9 @@ pub fn challenge(realm: &str) -> Response {
 async fn auth(State(app): State<Ctx>, req: Request, next: Next) -> Response {
     match basic(req.headers()) {
         Some((u, p)) if u == app.user && p == app.pass => next.run(req).await,
+        Some((u, p)) if u == app.user && app.devices.read().await.contains_key(&device::hash(&p)) => {
+            next.run(req).await
+        }
         other => {
             if other.is_some() {
                 tokio::time::sleep(std::time::Duration::from_secs(1)).await;
@@ -91,6 +96,10 @@ async fn main() {
         Ok(b) => serde_json::from_slice(&b).expect("shares.json rusak"),
         Err(_) => HashMap::new(),
     };
+    let devices: HashMap<String, String> = match std::fs::read(data.join("devices.json")) {
+        Ok(b) => serde_json::from_slice(&b).expect("devices.json rusak"),
+        Err(_) => HashMap::new(),
+    };
     let pass = std::env::var("ADMIN_PASS").expect("ADMIN_PASS wajib diisi");
     assert!(pass.len() >= 8, "ADMIN_PASS minimal 8 karakter");
 
@@ -106,6 +115,7 @@ async fn main() {
         files: files_dir,
         db,
         shares: RwLock::new(shares),
+        devices: RwLock::new(devices),
         user: env("ADMIN_USER", "admin"),
         pass,
         dav: handler,
@@ -134,6 +144,9 @@ async fn main() {
         .route("/api/zip/*path", get(extra::zip_folder))
         .route("/api/disk", get(extra::disk))
         .route("/api/chunk/*path", get(chunk::get).put(chunk::put))
+        .route("/api/login", post(device::login))
+        .route("/api/devices", get(device::list))
+        .route("/api/devices/:id", axum::routing::delete(device::revoke))
         .route("/api/move", post(extra::rename))
         .route("/api/all", get(extra::all))
         .route_layer(middleware::from_fn_with_state(app.clone(), auth));

@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application android:label="AwanKita" android:allowBackup="false" android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.DeviceDefault">
+        <activity android:name=".LoginActivity" android:exported="false" />
         <activity android:name=".SyncActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

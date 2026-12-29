@@ -178,7 +178,7 @@ class SyncService : Service() {
             conn.setFixedLengthStreamingMode(len)
             conn.outputStream.use { it.write(body, 0, len) }
         }
-        if (conn.responseCode !in 200..299) error(if (conn.responseCode == 401) "password atau user salah (401)" else "server menolak (${conn.responseCode})")
+        if (conn.responseCode !in 200..299) error(if (conn.responseCode == 401) "password atau user salah (401)" else "server menolak (${conn.responseCode}) di ${path.substringBefore('?')}")
         return conn
     }
 

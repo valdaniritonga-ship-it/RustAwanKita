@@ -57,7 +57,7 @@ table:not(.grid) .ic:not(.x){background:#9ccaf5;width:44px;height:34px;border-ra
 <input id="link" readonly hidden><button type="button" class="primary" id="mk">Buat link</button><button>Tutup</button></form></dialog>
 <dialog id="tr"><form method="dialog"><b>Tempat sampah</b><div id="tl"></div><button>Tutup</button></form></dialog>
 <dialog id="pv" style="width:min(56rem,95vw)"><form method="dialog"><b id="pt"></b><div id="pb"></div><button>Tutup</button></form></dialog>
-<dialog id="sd"><form method="dialog"><b>Pengaturan</b><div id="ol" style="display:grid;gap:.7rem"></div><b>WebDAV</b><input id="dav" readonly aria-label="Alamat WebDAV"><button type="button" id="cp">Salin alamat</button><b>Pintasan (pada baris yang dipilih dengan Tab)</b><span>S: favorit<br>F2: ganti nama<br>Delete: hapus</span><button class="primary">Tutup</button></form></dialog>
+<dialog id="sd"><form method="dialog"><b>Pengaturan</b><div id="ol" style="display:grid;gap:.7rem"></div><b>WebDAV</b><input id="dav" readonly aria-label="Alamat WebDAV"><button type="button" id="cp">Salin alamat</button><b>Pintasan (pada baris yang dipilih dengan Tab)</b><span>S: favorit<br>F2: ganti nama<br>Delete: hapus</span><b>Perangkat terhubung</b><div id="dv"></div><button class="primary">Tutup</button></form></dialog>
 <dialog id="mn"></dialog><div id="up" hidden><span id="un"></span><progress id="ub" max="1"></progress></div>
 <dialog id="ph"><form method="dialog"><button>‹ Kembali</button> <b>Foto</b></form><div id="pg"></div></dialog>
 <script>
@@ -175,7 +175,14 @@ const labels={favFirst:'Favorit paling atas',dirFirst:'Folder sebelum file',hidd
 for(const k in labels){const l=el('label','',labels[k]+' '),c=el('input');c.type='checkbox';c.checked=opt[k];c.style.float='right';c.onchange=()=>{opt[k]=c.checked;try{localStorage.opt=JSON.stringify(opt)}catch{}load()};l.append(c);ol.append(l)}
 dav.value=location.origin+'/dav/';
 cp.onclick=()=>{dav.select();document.execCommand('copy');cp.textContent='Tersalin'};
-setb.onclick=()=>sd.showModal();
+async function devices(){
+  const r=await fetch('/api/devices',{headers:{'x-awankita':'1'}});
+  if(!r.ok){dv.textContent='Buka dari browser komputer untuk mengelola perangkat.';return}
+  const all=await r.json();
+  dv.replaceChildren(...all.map(d=>{const row=el('div','',d.name+' ');const b=btn('Cabut',async()=>{if(confirm('Cabut akses '+d.name+'?')){await call('/api/devices/'+d.id,{method:'DELETE'});devices()}});b.type='button';row.append(b);return row}));
+  if(!all.length)dv.textContent='Belum ada perangkat.';
+}
+setb.onclick=()=>{devices();sd.showModal()};
 gv.onclick=()=>{opt.grid=!opt.grid;try{localStorage.opt=JSON.stringify(opt)}catch{}draw()};
 let shots=[],at=0;
 function view(i){at=(i+shots.length)%shots.length;preview(shots[at])}
