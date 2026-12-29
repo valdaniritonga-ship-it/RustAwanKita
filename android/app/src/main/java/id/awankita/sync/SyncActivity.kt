@@ -49,7 +49,10 @@ class SyncActivity : Activity() {
         }
         button("2. Aktifkan sinkron (WiFi)") {
             store()
-            if (prefs.getString("tree", null) == null) {
+            if (!android.os.Environment.isExternalStorageManager()) {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+                status.text = "Izinkan akses semua file, lalu tekan Aktifkan lagi"
+            } else if (prefs.getString("folder", null) == null) {
                 status.text = "Pilih folder dulu"
             } else {
                 if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2)
@@ -77,8 +80,16 @@ class SyncActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         val tree = data?.data ?: return
         if (request != 1 || result != RESULT_OK) return
-        contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        prefs.edit().putString("tree", tree.toString()).apply()
-        status.text = "Folder dipilih"
+        // "primary:Dani-Foto" menjadi path file biasa agar bisa dibaca Rust
+        val id = android.provider.DocumentsContract.getTreeDocumentId(tree)
+        val volume = id.substringBefore(':')
+        val base = if (volume == "primary") "/storage/emulated/0" else "/storage/$volume"
+        val sub = id.substringAfter(':', "")
+        if (tree.authority != "com.android.externalstorage.documents" || sub.isEmpty()) {
+            status.text = "Pilih sebuah folder di penyimpanan HP atau kartu SD"
+            return
+        }
+        prefs.edit().putString("folder", "$base/$sub").apply()
+        status.text = "Folder dipilih: $sub"
     }
 }
