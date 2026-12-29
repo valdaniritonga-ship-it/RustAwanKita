@@ -23,6 +23,7 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.userAgentString += " AwanKitaApp"
+        web.addJavascriptInterface(Bridge(), "Awan")
         web.webViewClient = object : WebViewClient() {
             override fun onReceivedHttpAuthRequest(v: WebView, h: HttpAuthHandler, host: String, realm: String) {
                 // password hanya dikirim ke server yang diatur
@@ -37,7 +38,8 @@ class MainActivity : Activity() {
             override fun onPageFinished(v: WebView, url: String) { tried = false }
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 if (r.url.scheme == "awankita") { settings(); return true }
-                return false
+                // halaman lain tidak boleh memakai jembatan "Awan"
+                return r.url.authority != Uri.parse(prefs.getString("url", "")).authority
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -66,6 +68,62 @@ class MainActivity : Activity() {
         if (prefs.getString("pass", "").isNullOrEmpty()) settings(true)
     }
 
+    inner class Bridge {
+        @JavascriptInterface
+        fun folders(): String = org.json.JSONArray(Pairs.all(this@MainActivity).keys().asSequence().toList()).toString()
+            .replace("\\/", "/")
+
+        @JavascriptInterface
+        fun toggle(remote: String) = runOnUiThread { ask(remote) }
+    }
+
+    private fun refresh() = web.evaluateJavascript("draw()", null)
+
+    private fun ask(remote: String) {
+        val dialog = android.app.AlertDialog.Builder(this)
+        if (!Environment.isExternalStorageManager()) {
+            Toast.makeText(this, "Izinkan akses semua file, lalu ketuk awan lagi", Toast.LENGTH_LONG).show()
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+            return
+        }
+        if (Pairs.all(this).has(remote)) {
+            dialog.setTitle("Hentikan sinkron?")
+                .setMessage("$remote\nFile yang sudah ada di HP tetap disimpan.")
+                .setPositiveButton("Hentikan") { _, _ -> Pairs.remove(this, remote); refresh() }
+                .setNegativeButton("Batal", null)
+        } else {
+            val auto = "${Environment.getExternalStorageDirectory()}/AwanKita/$remote"
+            dialog.setTitle("Sinkron \"$remote\"")
+                .setMessage("Seluruh isi folder akan diunduh ke HP. Pastikan ruangnya cukup.")
+                .setPositiveButton("Ke folder AwanKita") { _, _ -> enable(remote, auto) }
+                .setNeutralButton("Pilih folder HP") { _, _ ->
+                    prefs.edit().putString("pending", remote).apply()
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 2)
+                }
+                .setNegativeButton("Batal", null)
+        }
+        dialog.show()
+    }
+
+    private fun enable(remote: String, local: String) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 3)
+        Pairs.add(this, remote, local)
+        refresh()
+    }
+
+    private fun picked(tree: Uri) {
+        val remote = prefs.getString("pending", null) ?: return
+        val id = android.provider.DocumentsContract.getTreeDocumentId(tree)
+        val volume = id.substringBefore(':')
+        val base = if (volume == "primary") "/storage/emulated/0" else "/storage/$volume"
+        val sub = id.substringAfter(':', "")
+        if (tree.authority != "com.android.externalstorage.documents" || sub.isEmpty()) {
+            Toast.makeText(this, "Pilih sebuah folder di penyimpanan HP", Toast.LENGTH_LONG).show()
+        } else {
+            enable(remote, "$base/$sub")
+        }
+    }
+
     private fun settings(r: Boolean = false) = startActivity(Intent(this, if (r) LoginActivity::class.java else SyncActivity::class.java))
 
     override fun onResume() {
@@ -80,6 +138,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        if (request == 2 && result == RESULT_OK) data?.data?.let { picked(it) }
         if (request != 1) return
         val many = data?.clipData
         val picked = if (result != RESULT_OK) null

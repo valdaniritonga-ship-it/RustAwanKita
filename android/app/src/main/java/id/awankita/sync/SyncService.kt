@@ -17,6 +17,28 @@ object Core {
     external fun stop()
 }
 
+/** Daftar pasangan: folder server -> folder HP */
+object Pairs {
+    fun all(c: Context) = JSONObject(c.getSharedPreferences("cfg", 0).getString("pairs", "{}")!!)
+
+    private fun save(c: Context, pairs: JSONObject) =
+        c.getSharedPreferences("cfg", 0).edit().putString("pairs", pairs.toString())
+            .putBoolean("on", pairs.length() > 0).apply()
+
+    fun add(c: Context, remote: String, local: String) {
+        File(local).mkdirs()
+        save(c, all(c).put(remote, local))
+        c.startForegroundService(Intent(c, SyncService::class.java))
+    }
+
+    fun remove(c: Context, remote: String) {
+        val pairs = all(c)
+        pairs.remove(remote)
+        save(c, pairs)
+        if (pairs.length() == 0) c.stopService(Intent(c, SyncService::class.java)) else Core.stop()
+    }
+}
+
 class Boot : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (c.getSharedPreferences("cfg", 0).getBoolean("on", false)) {
@@ -67,19 +89,23 @@ class SyncService : Service() {
                 if (!Environment.isExternalStorageManager()) {
                     show("Izin akses file belum diberikan")
                 } else {
-                    val folder = cfg.getString("folder", "")!!
-                    val remote = cfg.getString("remote", "HDD/Dani-Foto")!!
                     val url = cfg.getString("url", "")!!
-                    // catatan sinkron dipisah per server dan folder
-                    val state = File(filesDir, "state-${"$url|$remote|$folder".hashCode()}.json")
-                    val json = JSONObject()
-                        .put("url", url).put("user", cfg.getString("user", ""))
-                        .put("token", cfg.getString("pass", "")).put("folder", folder)
-                        .put("remote", remote).put("state", state.path)
+                    val pairs = Pairs.all(this)
                     lock.acquire(60 * 60 * 1000L)
                     try {
-                        val result = Core.sync(json.toString())
-                        if (running) show(result)
+                        for (remote in pairs.keys().asSequence().toList()) {
+                            // bisa saja sudah dimatikan saat putaran berjalan
+                            if (!running || !Pairs.all(this).has(remote)) continue
+                            val folder = pairs.getString(remote)
+                            // catatan sinkron dipisah per server dan folder
+                            val state = File(filesDir, "state-${"$url|$remote|$folder".hashCode()}.json")
+                            val json = JSONObject()
+                                .put("url", url).put("user", cfg.getString("user", ""))
+                                .put("token", cfg.getString("pass", "")).put("folder", folder)
+                                .put("remote", remote).put("state", state.path)
+                            val result = Core.sync(json.toString())
+                            if (running) show("$remote: $result")
+                        }
                     } finally {
                         lock.release()
                     }

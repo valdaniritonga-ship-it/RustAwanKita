@@ -56,13 +56,12 @@ class SyncActivity : Activity() {
                 status.text = "Pilih folder dulu"
             } else {
                 if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2)
-                prefs.edit().putBoolean("on", true).apply()
-                startForegroundService(Intent(this, SyncService::class.java))
+                Pairs.add(this, prefs.getString("remote", "HDD/Dani-Foto")!!, prefs.getString("folder", "")!!)
                 status.text = "Aktif. Dua arah, cek tiap 15 detik saat WiFi nyala."
             }
         }
         button("Matikan sinkron") {
-            prefs.edit().putBoolean("on", false).apply()
+            prefs.edit().putBoolean("on", false).remove("pairs").apply()
             stopService(Intent(this, SyncService::class.java))
             status.text = "Dimatikan"
         }

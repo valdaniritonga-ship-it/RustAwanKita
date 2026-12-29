@@ -123,7 +123,7 @@ function draw(){
     const x=!e.dir&&e.name.includes('.')?e.name.split('.').pop().toLowerCase():'';
     const name=btn('',()=>{if(bin)return;e.dir?go(e.path):preview(e)});name.append(icon(e,x),opt.ext||!x?e.name:e.name.slice(0,-x.length-1));
     const more=btn('⋮',()=>menu(e));more.setAttribute('aria-label','Aksi untuk '+e.name);
-    let acts=[more];if(!bin){const sh=btn('👤+',()=>share(e),'qs');sh.setAttribute('aria-label','Bagikan '+e.name);const s=btn(isFav(e)?'★':'☆',()=>star(e));s.title='Favorit';acts=[s,sh,more]}
+    let acts=[more];if(!bin&&e.dir&&window.Awan){const on=JSON.parse(Awan.folders()).includes(key);const cl=btn(on?'✅':'☁',()=>Awan.toggle(key),'cl');cl.setAttribute('aria-label',(on?'Hentikan sinkron ':'Sinkronkan ')+e.name);acts=[cl,more]}if(!bin){const sh=btn('👤+',()=>share(e),'qs');sh.setAttribute('aria-label','Bagikan '+e.name);const s=btn(isFav(e)?'★':'☆',()=>star(e));s.title='Favorit';acts=[...acts.slice(0,-1),s,sh,more]}
     const cells=[[c],[name],acts,[e.dir?'Folder':x.toUpperCase()],[size(e.size)],[ago(e.modified)]].map((v,i)=>{const td=el('td',['','n','','r','r','r hide'][i]);td.append(...v);if(i===3)td.hidden=!opt.type;return td});
     tr.append(...cells);cells[1].append(el('small','sub',(e.dir&&!e.size?'Folder':size(e.size))+' • '+ago(e.modified)));
     tr.oncontextmenu=ev=>{ev.preventDefault();menu(e)};
